@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bahlmann</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            overflow: hidden;
+            background-color: #e5dcc5;
+        }
+
+        #fractal {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 640px;
+            height: 480px;
+            z-index: 0;
+        }
+
+        .content {
+            position: fixed;
+            top: 40px;
+            left: 40px;
+            z-index: 1;
+        }
+
+        svg {
+            width: auto;
+            height: auto;
+        }
+
+        @media (max-width: 600px) {
+            .content {
+                top: 20px;
+                left: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <canvas id="fractal"></canvas>
+    <div class="content">
+        <svg width="240" height="40" viewBox="0 0 240 40" xmlns="http://www.w3.org/2000/svg">
+            <!-- b -->
+            <path d="M 5 5 L 5 35 M 5 20 L 15 20 Q 20 20 20 25 Q 20 30 15 30 L 5 30" 
+                  stroke="#2d2d2a" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+            
+            <!-- a -->
+            <path d="M 35 25 Q 30 20 30 25 L 30 35 M 30 30 Q 30 25 35 25 Q 40 25 40 30 Q 40 35 35 35 Q 30 35 30 30" 
+                  stroke="#2d2d2a" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+            
+            <!-- h -->
+            <path d="M 55 5 L 55 35 M 55 20 Q 55 20 60 20 Q 65 20 65 25 L 65 35" 
+                  stroke="#2d2d2a" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+            
+            <!-- l -->
+            <path d="M 80 5 L 80 35" 
+                  stroke="#2d2d2a" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+            
+            <!-- m -->
+            <path d="M 95 35 L 95 20 M 95 20 Q 95 20 100 20 Q 105 20 105 25 L 105 35 M 105 20 Q 105 20 110 20 Q 115 20 115 25 L 115 35" 
+                  stroke="#2d2d2a" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+            
+            <!-- a -->
+            <path d="M 135 25 Q 130 20 130 25 L 130 35 M 130 30 Q 130 25 135 25 Q 140 25 140 30 Q 140 35 135 35 Q 130 35 130 30" 
+                  stroke="#2d2d2a" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+            
+            <!-- n -->
+            <path d="M 155 35 L 155 20 M 155 20 Q 155 20 160 20 Q 165 20 165 25 L 165 35" 
+                  stroke="#2d2d2a" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+            
+            <!-- n -->
+            <path d="M 180 35 L 180 20 M 180 20 Q 180 20 185 20 Q 190 20 190 25 L 190 35" 
+                  stroke="#2d2d2a" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('fractal');
+        const ctx = canvas.getContext('2d');
+        
+        // Fixed size
+        const width = canvas.width = 640;
+        const height = canvas.height = 480;
+        
+        let time = 0;
+        
+        // Color palette - inverted for light background
+        const colors = [
+            [229, 220, 197],   // #e5dcc5 - light background
+            [193, 73, 83],     // #c14953 - red accent
+            [132, 143, 165],   // #848fa5 - blue-grey
+            [76, 76, 71],      // #4c4c47 - medium dark
+            [45, 45, 42]       // #2d2d2a - darkest
+        ];
+        
+        function julia(x, y, cReal, cImag, maxIter) {
+            let zReal = x;
+            let zImag = y;
+            let iter = 0;
+            
+            while (iter < maxIter && zReal * zReal + zImag * zImag < 4) {
+                const temp = zReal * zReal - zImag * zImag + cReal;
+                zImag = 2 * zReal * zImag + cImag;
+                zReal = temp;
+                iter++;
+            }
+            
+            return iter;
+        }
+        
+        function getColor(iterations, maxIter) {
+            if (iterations === maxIter) {
+                return colors[0]; // Light background for points in the set
+            }
+            
+            // Smooth color interpolation through darker colors
+            const t = iterations / maxIter;
+            const colorIndex = Math.floor(t * (colors.length - 1));
+            const nextColorIndex = Math.min(colorIndex + 1, colors.length - 1);
+            const blend = (t * (colors.length - 1)) - colorIndex;
+            
+            const c1 = colors[colorIndex];
+            const c2 = colors[nextColorIndex];
+            
+            return [
+                Math.floor(c1[0] + (c2[0] - c1[0]) * blend),
+                Math.floor(c1[1] + (c2[1] - c1[1]) * blend),
+                Math.floor(c1[2] + (c2[2] - c1[2]) * blend)
+            ];
+        }
+        
+        function draw() {
+            const imageData = ctx.createImageData(width, height);
+            const data = imageData.data;
+            
+            // Slowly varying Julia set parameters
+            const cReal = -0.7 + 0.1 * Math.sin(time * 0.00001);
+            const cImag = 0.27015 + 0.05 * Math.cos(time * 0.000008);
+            
+            const zoom = 1.5 + 0.3 * Math.sin(time * 0.000005);
+            const maxIter = 100;
+            
+            for (let py = 0; py < height; py++) {
+                for (let px = 0; px < width; px++) {
+                    const x = (px - width / 2) / (width / 4) / zoom;
+                    const y = (py - height / 2) / (height / 4) / zoom;
+                    
+                    const iterations = julia(x, y, cReal, cImag, maxIter);
+                    const color = getColor(iterations, maxIter);
+                    
+                    const index = (py * width + px) * 4;
+                    data[index] = color[0];
+                    data[index + 1] = color[1];
+                    data[index + 2] = color[2];
+                    data[index + 3] = 255;
+                }
+            }
+            
+            ctx.putImageData(imageData, 0, 0);
+        }
+        
+        let lastDrawTime = 0;
+        const drawInterval = 100; // Draw every 100ms for smooth but not CPU-intensive animation
+        
+        function animate(currentTime) {
+            time++;
+            
+            if (currentTime - lastDrawTime >= drawInterval) {
+                draw();
+                lastDrawTime = currentTime;
+            }
+            
+            requestAnimationFrame(animate);
+        }
+        
+        draw();
+        requestAnimationFrame(animate);
+    </script>
+</body>
+</html>
